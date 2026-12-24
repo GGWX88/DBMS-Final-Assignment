@@ -1,0 +1,8 @@
+*.hdf5
+prepared/
+
+__pycache__/
+results.csv
+*_old.csv
+
+venv/
