@@ -21,6 +21,7 @@ Made for the SEG2102 Database Management Systems final assessment.
 | Build settings | `M` 8, 16, 32 with `ef_construction` 100, 200 |
 | Dataset size | 10,000, 50,000 and 100,000 vectors |
 | Disk storage | SQLite and HNSW files measured separately |
+| Insert, update and delete speed | 50,000 inserts, 1,000 metadata updates, 10,000 deletes |
 | Deleting, then rebuilding | 10%, 20%, 30% and 50% deleted |
 | Ablation | ChromaDB in memory, on disk, and on disk with metadata |
 
@@ -36,6 +37,7 @@ cosine distance and the top 10 results (k = 10).
 | `run_all.py` | Runs the whole test plan |
 | `run_test.py` | Runs one test on one system |
 | `show_results.py` | Prints the results as one table per test |
+| `plot_results.py` | Draws the charts used in the report |
 | `check.py` | Checks that both systems work correctly |
 | `inspect_data.py` | Checks that the prepared data matches the original dataset |
 | `hnswlib_store.py` | hnswlib: add, search, delete, rebuild |
@@ -50,8 +52,8 @@ software versions are in `environment.txt`.
 1. Download the code and install the packages:
 
    ```bash
-   git clone <repository-url>
-   cd <repository-folder>
+   git clone https://github.com/GGWX88/DBMS-Final-Assignment.git
+   cd DBMS-Final-Assignment
    python3 -m venv venv
    source venv/bin/activate
    pip install -r requirements.txt
@@ -91,11 +93,15 @@ python run_all.py             # all 5 rounds
 All 5 rounds took 47 minutes on our laptop. You can stop with Ctrl+C and run the
 same command again. It continues where it stopped.
 
-Then print the results:
+Then print the results and draw the charts:
 
 ```bash
 python show_results.py
+python plot_results.py
 ```
+
+Both only read `full_results.csv`. They do not run any tests, so you can run
+them again at any time.
 
 ### Output files
 
@@ -104,6 +110,7 @@ python show_results.py
 | `full_results.csv` | Every measurement from every round |
 | `summary.csv` | Average (`_avg`) and standard deviation (`_sd`) across rounds |
 | `environment.txt` | CPU, RAM, operating system and software versions |
+| `figures/` | Charts, as PNG files |
 
 Recall should be close to ours. Latency, build time and RAM depend on the
 computer, so compare the pattern rather than the exact numbers.
@@ -125,6 +132,7 @@ To delete it instead of keeping a backup, use `rm full_results.csv`.
 | `full_results.csv` | **Yes.** Otherwise every test says "already done" |
 | `summary.csv` | No. It is replaced at the end of the run |
 | `environment.txt` | No. It is replaced at the start of the run |
+| `figures/` | No. Run `python plot_results.py` again to replace the charts |
 | `prepared/` | No. Keep it, unless you change the settings in `prepare.py` |
 | `glove-100-angular.hdf5` | No. Keep it, or you must download it again |
 
@@ -168,11 +176,16 @@ The results are added to `results.csv`, separate from the main results. Run
 - Our settings make ChromaDB write its index to disk every 1,000 changes.
   Dataset sizes and deletion counts must be multiples of 1,000 so that disk
   sizes are correct.
+- Delete times in hnswlib only cover marking vectors as deleted in memory. In
+  ChromaDB, they also include writing the change to disk.
+- hnswlib is limited to one thread while building. ChromaDB's thread use could
+  not be controlled, so build times are not directly comparable.
 - GloVe has no metadata, so the metadata test uses made-up values.
 
 ## Limitations
 
 - Queries come from one client at a time.
+- Only metadata updates are tested. Replacing vectors is not.
 - The largest test uses 100,000 vectors on one computer.
 - Rebuilding is started by the test. Neither system does it automatically here.
 
