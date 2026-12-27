@@ -1,7 +1,6 @@
-"""
-    Print the results as one small table per test. Changes nothing.
+"""Print the results as one small table per test. Changes nothing.
 
-    python show_results.py
+  python show_results.py
 """
 import sys
 
@@ -54,22 +53,30 @@ show("4. Dataset size (ef_search=100)",
      ["recall_mean", "latency_mean_ms", "build_s", "insert_per_s",
       "ram_peak_mb"])
 
-show("5. Disk storage",
-     d[standard & no_memory & (d.ef_search == 100)], ["store", "n"],
+with_metadata = d.metadata & (d.stage == "built") & (d.delete_fraction == 0)
+show("5. Disk storage (metadata was only tested at 50k)",
+     d[(standard | with_metadata) & no_memory & (d.ef_search == 100)],
+     ["store", "metadata", "n"],
      ["disk_total_mb", "disk_sqlite_mb", "disk_hnsw_mb", "disk_vs_raw"])
+
+speed = pd.DataFrame({
+    "inserts/s": d[standard & no_memory & (d.n == 50000)
+                   ].groupby("store").insert_per_s.mean(),
+    "update_1000_metadata_ms": d.groupby("store").update_1000_ms.mean(),
+    "delete_10000_vectors_ms": d[(d.delete_fraction == 0.2)
+                                 ].groupby("store").delete_ms.mean(),
+}).loc[["chroma", "hnswlib"]].round(1)
+print("\n=== 6. Insert, update and delete speed (50k) ===")
+print(speed.to_string(na_rep="-"))
 
 deletes = d[(d.delete_fraction > 0) & (d.ef_search == 100)].copy()
 deletes["stage"] = pd.Categorical(deletes.stage,
                                   ["built", "deleted", "rebuilt"], ordered=True)
-print("\n=== 6 and 7. Deleting, then rebuilding (50k, ef_search=100) ===")
+print("\n=== 7 and 8. Deleting, then rebuilding (50k, ef_search=100) ===")
 table = deletes.groupby(["store", "delete_fraction", "stage"], observed=True)[
     ["recall_mean", "latency_mean_ms", "disk_total_mb", "delete_ms",
      "rebuild_s"]].mean().rename(columns=NAMES).round(3)
 print(table.to_string(na_rep="-"))
-
-update = d.update_1000_ms.dropna()
-if len(update):
-    print(f"\nUpdating metadata on 1,000 records: {update.mean():.0f} ms")
 
 ablation = d[(d.stage == "built") & (d.n == 50000) & (d.m == 16)
              & (d.ef_construction == 100) & (d.delete_fraction == 0)
@@ -78,6 +85,6 @@ ablation["version"] = ablation.store.map({
     "hnswlib": "1 hnswlib", "chroma-memory": "2 ChromaDB in memory",
     "chroma": "3 ChromaDB on disk"})
 ablation.loc[ablation.metadata, "version"] = "4 ChromaDB on disk + metadata"
-show("8. Ablation (50k, ef_search=100)", ablation, ["version"],
+show("9. Ablation (50k, ef_search=100)", ablation, ["version"],
      ["recall_mean", "latency_mean_ms", "build_s", "ram_peak_mb",
       "disk_total_mb"])
